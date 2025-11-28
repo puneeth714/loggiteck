@@ -1,0 +1,122 @@
+.agent-console {
+    background: #1e1e1e;
+    border-radius: 12px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #333;
+}
+
+.console-header {
+    background: #2d2d2d;
+    padding: 0.75rem 1rem;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #333;
+}
+
+.window-controls {
+    display: flex;
+    gap: 8px;
+    margin-right: 1rem;
+}
+
+.control {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+}
+
+.control.red {
+    background: #ff5f56;
+}
+
+.control.yellow {
+    background: #ffbd2e;
+}
+
+.control.green {
+    background: #27c93f;
+}
+
+.console-title {
+    color: #999;
+    font-size: 0.85rem;
+    flex: 1;
+    text-align: center;
+}
+
+.console-status {
+    color: var(--color-accent-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+
+.console-body {
+    flex: 1;
+    padding: 1rem;
+    overflow-y: auto;
+    background: #0d0d0d;
+}
+
+.log-line {
+    margin-bottom: 0.5rem;
+    line-height: 1.5;
+    font-size: 0.9rem;
+    display: flex;
+    gap: 0.75rem;
+}
+
+.log-line .timestamp {
+    color: #666;
+    min-width: 80px;
+}
+
+.log-line.system .timestamp {
+    color: var(--color-accent-secondary);
+}
+
+.log-line.user .timestamp {
+    color: var(--color-accent-primary);
+}
+
+.log-line.assistant .timestamp {
+    color: var(--color-success);
+}
+
+.log-line .content {
+    color: #e0e0e0;
+    white-space: pre-wrap;
+}
+
+.log-line.user .content {
+    color: #fff;
+}
+
+.cursor {
+    animation: blink 1s step-end infinite;
+}
+
+@keyframes blink {
+    50% {
+        opacity: 0;
+    }
+}
+
+/* Scrollbar for console */
+.console-body::-webkit-scrollbar {
+    width: 8px;
+}
+
+.console-body::-webkit-scrollbar-track {
+    background: #1e1e1e;
+}
+
+.console-body::-webkit-scrollbar-thumb {
+    background: #444;
+    border-radius: 4px;
+}

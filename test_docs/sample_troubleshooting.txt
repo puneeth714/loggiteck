@@ -1,0 +1,19 @@
+This is a sample documentation file for testing the RAG system.
+
+Product: LoggiTeck - Agentic AI Platform for Root Cause Analysis
+
+Common Issues:
+- VoLTE Call Drops: Usually caused by IMS registration failures or network handover issues
+- Database Connection Timeouts: Check connection pool settings and network latency
+- Memory Leaks: Monitor heap usage and look for unclosed resources
+
+Troubleshooting Steps:
+1. Check system logs for ERROR or FATAL messages
+2. Verify network connectivity
+3. Review recent configuration changes
+4. Analyze application logs for exceptions
+
+Known Error Patterns:
+- "Connection refused" - Service not running or firewall blocking
+- "Timeout waiting for response" - Network latency or overloaded service
+- "Out of memory" - Insufficient heap size or memory leak

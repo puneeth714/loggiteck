@@ -1,0 +1,10 @@
+2025-01-15 10:23:45 INFO Starting IMS service
+2025-01-15 10:23:46 INFO Loading configuration from /etc/ims/config.xml
+2025-01-15 10:23:47 INFO Database connection established
+2025-01-15 10:24:12 WARN High memory usage detected: 85%
+2025-01-15 10:24:30 ERROR Failed to register VoLTE client: Connection timeout
+2025-01-15 10:24:31 ERROR IMS registration failed for user 1234567890
+2025-01-15 10:24:32 ERROR Exception in thread "main" java.net.SocketTimeoutException: Read timed out
+2025-01-15 10:24:33 FATAL Service crashed due to unhandled exception
+2025-01-15 10:24:34 INFO Attempting automatic restart
+2025-01-15 10:24:40 INFO Service restarted successfully
