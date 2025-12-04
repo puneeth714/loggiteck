@@ -1,8 +1,8 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from app.agents.platform_agent import PlatformAgent
-from app.agents.app_agent import ApplicationAgent
-from app.agents.correlation import CorrelationEngine
+from app.agents.app_agent import AppAgent
+from app.agents.correlation_agent import CorrelationAgent
 from pathlib import Path
 
 router = APIRouter()
@@ -27,19 +27,20 @@ async def analyze_logs(request: AnalysisRequest):
 
         # Initialize agents
         platform_agent = PlatformAgent()
-        app_agent = ApplicationAgent()
-        correlation_engine = CorrelationEngine()
+        app_agent = AppAgent()
+        correlation_agent = CorrelationAgent()
 
         # Run analysis
-        platform_findings = platform_agent.parse_syslog(request.platform_log_path)
-        app_findings = app_agent.parse_app_log(request.app_log_path)
+        platform_findings = platform_agent.analyze_logs([request.platform_log_path])
+        app_findings = app_agent.analyze_logs([request.app_log_path])
         
         # Correlate
-        rca_report = correlation_engine.correlate(platform_findings, app_findings)
+        correlation_result = correlation_agent.correlate(platform_findings, app_findings)
+        rca_report = f"{correlation_result['verdict']}\n\n{correlation_result['explanation']}"
 
         return AnalysisResponse(
-            platform_analysis=platform_findings,
-            app_analysis=app_findings,
+            platform_analysis=str(platform_findings),
+            app_analysis=str(app_findings),
             rca_report=rca_report
         )
 

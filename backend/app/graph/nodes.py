@@ -1,158 +1,164 @@
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser, JsonOutputParser
+from langchain_core.messages import HumanMessage
 from app.graph.state import AgentState
 from app.rag.retrieval import RAGRetrieval
+
+# Import new agents
+from app.agents.triage_agent import TriageAgent
+from app.agents.platform_agent import PlatformAgent
+from app.agents.app_agent import AppAgent
+from app.agents.correlation_agent import CorrelationAgent
 
 class GraphNodes:
     def __init__(self):
         self.llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash-lite")
         self.rag = RAGRetrieval()
+        
+        # Initialize Agents
+        self.triage_agent = TriageAgent()
+        self.platform_agent = PlatformAgent()
+        self.app_agent = AppAgent()
+        self.correlation_agent = CorrelationAgent()
 
-    def planner_node(self, state: AgentState):
+    def triage_node(self, state: AgentState):
         """
-        Analyzes the incident description and decides what logs are needed.
+        Triage Agent: Checks if we have enough info or need to ask for logs.
         """
-        description = state["incident_description"]
-        
-        # Query RAG for similar past incidents or troubleshooting guides
-        rag_context = self.rag.query(f"Troubleshooting guide for: {description}")
-        
-        prompt = ChatPromptTemplate.from_template(
-            """
-            You are a Senior Site Reliability Engineer (SRE).
-            
-            Incident Description: {description}
-            
-            Relevant Documentation/Past Incidents:
-            {context}
-            
-            Based on the above, what specific log files or metrics should be checked to investigate this issue?
-            Return a JSON list of required log files (e.g., ["syslog", "ims_app.log", "k8s_events"]).
-            """
-        )
-        
-        chain = prompt | self.llm | JsonOutputParser()
-        required_logs = chain.invoke({"description": description, "context": rag_context})
-        
-        return {
-            "requested_logs": required_logs,
-            "messages": [{"role": "assistant", "content": f"I've analyzed the incident. Based on the symptoms, I need the following logs: {', '.join(required_logs)}. Please upload them in the Data Ingestion panel."}],
-            "next_step": "wait_for_logs"
-        }
-
-    def analyzer_node(self, state: AgentState):
-        """
-        Analyzes the uploaded logs using grep and pattern matching.
-        """
-        from app.services.log_analysis import LogAnalyzer
-        
+        description = state.get("incident_description", "")
         uploaded_logs = state.get("uploaded_logs", [])
-        if not uploaded_logs:
-            return {"messages": [{"role": "assistant", "content": "No logs uploaded yet."}]}
+        
+        result = self.triage_agent.analyze_request(description, uploaded_logs)
+        
+        messages = []
+        next_step = "analyze"
+        
+        if result.get("status") == "missing_logs":
+            # If logs are missing, we ask the user and stop.
+            response_text = result.get("response_text", "Please upload logs.")
+            messages.append({"role": "assistant", "content": response_text})
+            next_step = "wait_for_user"
+        else:
+            messages.append({"role": "assistant", "content": "Logs received. Starting analysis..."})
+            
+        return {
+            "triage_result": result,
+            "messages": messages,
+            "next_step": next_step
+        }
 
-        # Analyze each log file
-        analysis_results = []
-        
-        for log_path in uploaded_logs:
-            # Perform comprehensive log analysis
-            log_analysis = LogAnalyzer.analyze_log_file(log_path)
-            
-            if "error" in log_analysis:
-                analysis_results.append(f"Error analyzing {log_analysis.get('filename', log_path)}: {log_analysis['error']}")
-                continue
-            
-            # Format analysis for this log
-            log_summary = f"\n### Analysis of {log_analysis['filename']}\n"
-            log_summary += f"- File size: {log_analysis['size_bytes']} bytes\n"
-            log_summary += f"- Total error matches: {log_analysis['total_error_matches']}\n\n"
-            
-            # Add error patterns found
-            if log_analysis['error_patterns']:
-                log_summary += "**Error Patterns Found:**\n"
-                for pattern, matches in log_analysis['error_patterns'].items():
-                    log_summary += f"\n- Pattern '{pattern}': {len(matches)} matches\n"
-                    # Show first few matches
-                    for match in matches[:3]:
-                        log_summary += f"  - {match}\n"
-            
-            # Add tail of log
-            log_summary += f"\n**Recent Log Entries:**\n```\n{log_analysis['tail'][:500]}...\n```\n"
-            
-            analysis_results.append(log_summary)
-        
-        # Combine all analysis
-        combined_analysis = "\n\n".join(analysis_results)
-        
-        # Use LLM to interpret the findings
-        prompt = ChatPromptTemplate.from_template(
-            """You are a Log Analysis Expert.
-            
-            Incident Description: {description}
-            
-            Log Analysis Results:
-            {analysis}
-            
-            Based on the error patterns and log entries above, provide:
-            1. Key findings and anomalies
-            2. Potential root causes
-            3. Timeline of events (if discernible)
-            4. Correlation between different logs
-            """
-        )
-        
-        chain = prompt | self.llm | StrOutputParser()
-        interpretation = chain.invoke({
-            "description": state["incident_description"],
-            "analysis": combined_analysis
-        })
+    def platform_analysis_node(self, state: AgentState):
+        """
+        Platform Agent: Scans system logs.
+        """
+        uploaded_logs = state.get("uploaded_logs", [])
+        findings = self.platform_agent.analyze_logs(uploaded_logs)
         
         return {
-            "analysis_results": {
-                "raw_analysis": combined_analysis,
-                "interpretation": interpretation
-            },
-            "messages": [{
+            "platform_findings": findings,
+            "messages": [{"role": "assistant", "content": f"Platform Agent found {len(findings)} issues."}]
+        }
+
+    def app_analysis_node(self, state: AgentState):
+        """
+        App Agent: Scans application logs.
+        """
+        uploaded_logs = state.get("uploaded_logs", [])
+        findings = self.app_agent.analyze_logs(uploaded_logs)
+        
+        return {
+            "app_findings": findings,
+            "messages": [{"role": "assistant", "content": f"App Agent found {len(findings)} issues."}]
+        }
+
+    def correlation_node(self, state: AgentState):
+        """
+        Correlation Agent: Compares findings and determines verdict.
+        """
+        platform_findings = state.get("platform_findings", [])
+        app_findings = state.get("app_findings", [])
+        
+        result = self.correlation_agent.correlate(platform_findings, app_findings)
+        
+        return {
+            "correlation_result": result,
+            "messages": [{"role": "assistant", "content": f"Correlation complete. Verdict: {result['verdict']}"}]
+        }
+
+    def rca_node(self, state: AgentState) -> AgentState:
+        """
+        Final RCA Report Generation with RAG-enhanced recommendations.
+        Now stricter - requires actual log analysis before providing conclusions.
+        """
+        # Check if we have actual analyzed logs
+        platform_findings = state.get("platform_findings", [])
+        app_findings = state.get("app_findings", [])
+        correlation_result = state.get("correlation_result", {})
+        
+        # STRICT CHECK: If no logs were actually analyzed, refuse to provide RCA
+        if not platform_findings and not app_findings:
+            conservative_message = {
                 "role": "assistant",
-                "content": f"Log analysis complete. Found {sum(1 for r in analysis_results if 'Error analyzing' not in r)} analyzable logs. Generating RCA report..."
-            }],
-            "next_step": "generate_rca"
-        }
+                "content": """⚠️ **Insufficient Evidence for Root Cause Analysis**
 
-    def rca_node(self, state: AgentState):
-        """
-        Generates the final RCA report.
-        """
-        analysis_results = state.get("analysis_results", {})
-        interpretation = analysis_results.get("interpretation", "No analysis available")
-        raw_analysis = analysis_results.get("raw_analysis", "")
+I cannot provide a definitive root cause analysis without examining actual log files. 
+
+**What I need:**
+- Platform/System logs (syslog, journalctl, dmesg)
+- Application logs (debug.log, service logs)
+
+**Why this is important:**
+Root cause analysis requires concrete evidence from logs, not speculation. Without analyzing actual log data, any conclusion would be unreliable and could lead you in the wrong direction.
+
+Please upload the requested log files so I can perform a thorough analysis."""
+            }
+            state["messages"].append(conservative_message)
+            state["rca_report"] = "RCA deferred - awaiting log files for analysis"
+            state["next_step"] = "end"
+            return state
         
-        prompt = ChatPromptTemplate.from_template(
-            """You are a Principal Engineer. Generate a formal Root Cause Analysis (RCA) report.
-            
-            Incident Description:
-            {description}
-            
-            Log Analysis Interpretation:
-            {interpretation}
-            
-            Format the report with:
-            1. Executive Summary
-            2. Root Cause
-            3. Timeline of Events
-            4. Recommended Remediation Steps
-            5. Prevention Measures
-            """
-        )
+        # If we have findings, proceed with RCA
+        incident = state.get("incident_description", "Unknown incident")
+        verdict = correlation_result.get("verdict", "Analysis incomplete")
+        explanation = correlation_result.get("explanation", "")
         
-        chain = prompt | self.llm | StrOutputParser()
-        rca_report = chain.invoke({
-            "description": state["incident_description"],
-            "interpretation": interpretation
+        # Query RAG for relevant solutions
+        rag_context = self.rag.query(f"{incident} {verdict}")
+        
+        prompt = f"""
+        You are a Senior SRE providing a Root Cause Analysis report.
+        
+        **Incident:** {incident}
+        
+        **Evidence Analyzed:**
+        - Platform Findings: {len(platform_findings)} entries
+        - Application Findings: {len(app_findings)} entries
+        
+        **Correlation Verdict:** {verdict}
+        **Explanation:** {explanation}
+        
+        **Documentation Context:**
+        {rag_context}
+        
+        Provide a comprehensive RCA report in markdown format with:
+        1. **Root Cause Summary** (2-3 sentences)
+        2. **Evidence** (specific log entries that led to this conclusion)
+        3. **Recommended Actions** (step-by-step fix)
+        4. **Confidence Level** (High/Medium/Low based on evidence quality)
+        
+        Be precise and cite specific evidence. If confidence is not high, explicitly state assumptions.
+        """
+        
+        response = self.llm.invoke([HumanMessage(content=prompt)])
+        
+        state["rca_report"] = response.content
+        state["messages"].append({
+            "role": "assistant", 
+            "content": f"## 📊 Root Cause Analysis Report\n\n{response.content}"
         })
+        state["next_step"] = "end"
         
-        return {
-            "rca_report": rca_report,
-            "messages": [{"role": "assistant", "content": f"RCA Report Generated:\n\n{rca_report}"}],
-            "next_step": "end"
-        }
+        return state
+
+

@@ -1,0 +1,70 @@
+from typing import List, Dict, Any
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_google_genai import ChatGoogleGenerativeAI
+from app.rag.retrieval import RAGRetrieval
+import os
+
+class TriageAgent:
+    def __init__(self):
+        self.llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash-lite", temperature=0)
+        self.rag = RAGRetrieval()
+        
+    def analyze_request(self, incident_description: str, uploaded_files: List[str]) -> Dict[str, Any]:
+        """
+        Analyzes the incident description and uploaded files to determine if we have enough info.
+        """
+        
+        # If no files are uploaded, we definitely need to ask for them.
+        if not uploaded_files:
+            return self._generate_missing_logs_response(incident_description)
+            
+        # TODO: Add more sophisticated logic here to check if the *right* files are uploaded.
+        # For now, if files exist, we assume they are sufficient to proceed to analysis.
+        return {
+            "status": "ready_for_analysis",
+            "missing_info": None,
+            "commands": []
+        }
+
+    def _generate_missing_logs_response(self, description: str) -> Dict[str, Any]:
+        """
+        Generates the specific commands needed based on the user's description.
+        """
+        
+        # Query RAG for context
+        rag_context = self.rag.query(description)
+        
+        prompt = f"""
+        You are a Senior Site Reliability Engineer.
+        The user has reported an incident but has NOT uploaded any logs.
+        
+        Incident Description: "{description}"
+        
+        Relevant Documentation Context (from Knowledge Base):
+        "{rag_context}"
+        
+        Your goal is to:
+        1. Identify the likely component (e.g., Kubernetes, Database, Network, Application).
+        2. Generate the EXACT Linux/K8s commands the user needs to run to collect the relevant logs.
+        3. Be specific. Include timestamps if the user mentioned a time, otherwise default to "1 hour ago".
+        4. Use the provided documentation context to refine your command suggestions if applicable.
+        
+        Output format should be a JSON object with:
+        - "component": The identified component.
+        - "commands": A list of command strings.
+        - "explanation": A brief explanation of why these logs are needed.
+        """
+        
+        response = self.llm.invoke([HumanMessage(content=prompt)])
+        # Note: In a real app, we'd want to enforce JSON output more strictly or use a structured output parser.
+        # For this hackathon, we'll rely on the LLM's ability to follow instructions or do a simple parse.
+        
+        # Let's assume the LLM returns a valid JSON string or we might need to parse it.
+        # To be safe for now, let's just return the raw content and let the frontend handle it or refine it.
+        # Actually, let's try to get structured output if possible, but for now text is fine.
+        
+        return {
+            "status": "missing_logs",
+            "response_text": response.content,
+            "rag_context": rag_context
+        }

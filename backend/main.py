@@ -23,7 +23,7 @@ app.add_middleware(
 
 app.include_router(upload.router, tags=["Upload"])
 app.include_router(analysis.router, prefix="/api", tags=["Analysis"])
-app.include_router(rag.router, prefix="/api", tags=["RAG"])
+app.include_router(rag.router, prefix="/api/rag", tags=["RAG"])
 app.include_router(agent.router, prefix="/api", tags=["Agent"])
 
 @app.get("/")

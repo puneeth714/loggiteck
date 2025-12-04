@@ -38,3 +38,19 @@ async def query_knowledge_base(request: QueryRequest):
         return QueryResponse(answer=answer)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@router.get("/documents")
+async def list_documents():
+    """List all documents in the knowledge base."""
+    try:
+        from app.services.rag_service import RAGService
+        rag_service = RAGService()
+        docs = rag_service.list_documents()
+        
+        # Return simplified list with just display names
+        return {
+            "documents": [doc.get("display_name", "Unknown") for doc in docs]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+

@@ -1,6 +1,6 @@
-from fastapi import APIRouter, HTTPException, UploadFile, File
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from pydantic import BaseModel
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from app.graph.workflow import create_workflow
 from app.graph.state import AgentState
 import shutil
@@ -9,9 +9,7 @@ import uuid
 
 router = APIRouter()
 
-# In-memory storage for graph state (for demo purposes)
-# In production, use LangGraph Checkpointer with a DB
-graph_instances: Dict[str, Any] = {}
+# In-memory storage for graph state
 graph_states: Dict[str, AgentState] = {}
 
 UPLOAD_DIR = Path("uploads/investigation")
@@ -23,32 +21,41 @@ class StartInvestigationRequest(BaseModel):
 class InvestigationResponse(BaseModel):
     session_id: str
     messages: List[dict]
-    requested_logs: List[str] = []
+    triage_result: Optional[Dict[str, Any]] = None
     next_step: str
 
 @router.post("/start", response_model=InvestigationResponse)
-async def start_investigation(request: StartInvestigationRequest):
+async def start_investigation(
+    description: str = Form(...),
+    files: List[UploadFile] = File(None)
+):
     session_id = str(uuid.uuid4())
     workflow = create_workflow()
     
+    # Handle file uploads
+    uploaded_logs = []
+    if files:
+        for file in files:
+            file_path = UPLOAD_DIR / f"{session_id}_{file.filename}"
+            with file_path.open("wb") as buffer:
+                shutil.copyfileobj(file.file, buffer)
+            uploaded_logs.append(str(file_path))
+    
     initial_state: AgentState = {
-        "incident_description": request.description,
+        "incident_description": description,
         "messages": [],
         "requested_logs": [],
-        "uploaded_logs": [],
+        "uploaded_logs": uploaded_logs,
+        "triage_result": {},
+        "platform_findings": [],
+        "app_findings": [],
+        "correlation_result": {},
         "analysis_results": {},
         "rca_report": "",
-        "next_step": "planner"
+        "next_step": "triage"
     }
     
-    # Run the planner node
-    # Note: LangGraph invoke runs until it hits an interrupt or end.
-    # Here we are manually invoking nodes for finer control in this stateless demo
-    # or we can use the compiled graph.
-    
-    # For this demo, we'll use the graph instance but we need to handle the "wait" state.
-    # Let's run the planner node directly via the graph.
-    
+    # Run the workflow
     result = workflow.invoke(initial_state)
     
     # Store state
@@ -57,7 +64,7 @@ async def start_investigation(request: StartInvestigationRequest):
     return InvestigationResponse(
         session_id=session_id,
         messages=result["messages"],
-        requested_logs=result.get("requested_logs", []),
+        triage_result=result.get("triage_result"),
         next_step=result.get("next_step", "unknown")
     )
 
@@ -77,9 +84,6 @@ async def upload_investigation_log(session_id: str, file: UploadFile = File(...)
             current_state["uploaded_logs"] = []
         current_state["uploaded_logs"].append(str(file_path))
         
-        # Check if we should proceed to analysis
-        # For simplicity, if we have at least one log, we can trigger analysis manually
-        
         return {"status": "uploaded", "filename": file.filename}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -90,27 +94,27 @@ async def trigger_analysis(session_id: str):
         raise HTTPException(status_code=404, detail="Session not found")
     
     current_state = graph_states[session_id]
-    workflow = create_workflow()
     
-    # We need to manually force the transition from "wait_for_logs" to "analyzer"
-    # In a full LangGraph setup with checkpointers, we would resume.
-    # Here we will just invoke the analyzer node logic by passing the state.
-    
-    # However, workflow.invoke() starts from entry point.
-    # We can create a partial workflow or just invoke the nodes directly if we imported them.
-    # But to keep it clean with LangGraph, let's assume we can resume.
-    
-    # Hack for demo: Re-create workflow with "analyzer" as entry point for this phase
+    # Manually construct a sub-workflow to resume from platform_agent
     from app.graph.nodes import GraphNodes
     from langgraph.graph import StateGraph, END
     
     nodes = GraphNodes()
     sub_workflow = StateGraph(AgentState)
-    sub_workflow.add_node("analyzer", nodes.analyzer_node)
+    
+    # Add nodes
+    sub_workflow.add_node("platform_agent", nodes.platform_analysis_node)
+    sub_workflow.add_node("app_agent", nodes.app_analysis_node)
+    sub_workflow.add_node("correlation", nodes.correlation_node)
     sub_workflow.add_node("rca", nodes.rca_node)
-    sub_workflow.set_entry_point("analyzer")
-    sub_workflow.add_edge("analyzer", "rca")
+    
+    # Define edges
+    sub_workflow.set_entry_point("platform_agent")
+    sub_workflow.add_edge("platform_agent", "app_agent")
+    sub_workflow.add_edge("app_agent", "correlation")
+    sub_workflow.add_edge("correlation", "rca")
     sub_workflow.add_edge("rca", END)
+    
     app = sub_workflow.compile()
     
     result = app.invoke(current_state)
@@ -121,5 +125,61 @@ async def trigger_analysis(session_id: str):
     return InvestigationResponse(
         session_id=session_id,
         messages=result["messages"],
+        triage_result=result.get("triage_result"),
         next_step="end"
+    )
+
+class ChatRequest(BaseModel):
+    message: str
+
+@router.post("/{session_id}/chat", response_model=InvestigationResponse)
+async def chat_with_agent(session_id: str, request: ChatRequest):
+    if session_id not in graph_states:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    current_state = graph_states[session_id]
+    
+    # Add user message to state
+    from langchain_core.messages import HumanMessage
+    user_message = HumanMessage(content=request.message)
+    
+    # Simple Chat Response (using Triage Agent's LLM for now for consistency)
+    # In a real system, this would be a dedicated "ChatNode" in the graph
+    from app.agents.triage_agent import TriageAgent
+    triage_agent = TriageAgent()
+    
+    # Build conversation history from existing messages
+    conversation_history = []
+    if "messages" in current_state and current_state["messages"]:
+        conversation_history = current_state["messages"]
+    
+    # Add the new user message
+    conversation_history.append(user_message)
+    
+    # Generate response
+    response = triage_agent.llm.invoke(conversation_history)
+    
+    # Add AI response
+    conversation_history.append(response)
+    
+    # Update state with message objects
+    current_state["messages"] = conversation_history
+    graph_states[session_id] = current_state
+    
+    # Convert LangChain messages to dicts for response
+    messages_as_dicts = []
+    for msg in conversation_history:
+        if hasattr(msg, 'type'):
+            messages_as_dicts.append({
+                "type": msg.type,
+                "content": msg.content
+            })
+        else:
+            messages_as_dicts.append({"content": str(msg)})
+    
+    return InvestigationResponse(
+        session_id=session_id,
+        messages=messages_as_dicts,
+        triage_result=current_state.get("triage_result"),
+        next_step="chat"
     )

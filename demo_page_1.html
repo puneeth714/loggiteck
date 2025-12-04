@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoggiTeck - Agentic War Room</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom scrollbar for chat */
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+        .glass-panel { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans antialiased overflow-hidden">
+
+    <div class="flex h-screen">
+
+        <!-- LEFT SIDEBAR: Navigation & Knowledge Base -->
+        <div class="w-64 bg-slate-950 border-r border-slate-800 flex flex-col hidden md:flex">
+            <div class="p-4 border-b border-slate-800 flex items-center gap-2">
+                <div class="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center">
+                    <i data-lucide="zap" class="text-white w-5 h-5"></i>
+                </div>
+                <h1 class="font-bold text-xl tracking-tight">LoggiTeck</h1>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4 space-y-6">
+                <!-- History -->
+                <div>
+                    <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Recent Incidents</h3>
+                    <div class="space-y-2">
+                        <button class="w-full text-left px-3 py-2 bg-slate-800/50 rounded-md text-sm text-white hover:bg-slate-800 transition">
+                            <span class="block truncate">IMS Reg Failure (Node 4)</span>
+                            <span class="text-xs text-slate-500">2 mins ago</span>
+                        </button>
+                        <button class="w-full text-left px-3 py-2 text-slate-400 hover:bg-slate-800/30 rounded-md text-sm transition">
+                            <span class="block truncate">AMF Pod Restart Loop</span>
+                            <span class="text-xs text-slate-500">Yesterday</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- RAG Status -->
+                <div>
+                    <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Knowledge Base (RAG)</h3>
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2 text-sm text-green-400">
+                            <i data-lucide="check-circle" class="w-4 h-4"></i>
+                            <span>Mavenir_IMS_TS.pdf</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-sm text-green-400">
+                            <i data-lucide="check-circle" class="w-4 h-4"></i>
+                            <span>K8s_Platform_Ops.pdf</span>
+                        </div>
+                        <button class="flex items-center gap-2 text-sm text-slate-400 hover:text-white mt-2">
+                            <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                            <span>Add Documentation</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-800">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full bg-indigo-500 flex items-center justify-center text-xs font-bold">PK</div>
+                    <div class="text-sm">
+                        <div class="font-medium">Puneeth K.</div>
+                        <div class="text-xs text-slate-400">Platform Lead</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CENTER: The War Room Chat -->
+        <div class="flex-1 flex flex-col bg-slate-900 relative">
+            
+            <!-- Chat Header -->
+            <div class="h-16 border-b border-slate-800 flex items-center justify-between px-6 bg-slate-900/50 backdrop-blur z-10">
+                <div>
+                    <h2 class="font-semibold text-lg">Incident Investigation #INC-492</h2>
+                    <span class="flex items-center gap-1 text-xs text-green-500">
+                        <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                        Agent System Online
+                    </span>
+                </div>
+            </div>
+
+            <!-- Chat Stream -->
+            <div class="flex-1 overflow-y-auto p-6 space-y-8 scrollbar-hide" id="chat-container">
+
+                <!-- USER MESSAGE 1 -->
+                <div class="flex flex-col items-end gap-2">
+                    <div class="bg-indigo-600 text-white px-5 py-3 rounded-2xl rounded-tr-none max-w-2xl shadow-lg">
+                        <p>We have a P1 issue. The RGW endpoint for the Ceph object store is in a failure state on Node DAIMSP04. It started around 10:15 AM.</p>
+                    </div>
+                    <span class="text-xs text-slate-500">10:18 AM</span>
+                </div>
+
+                <!-- AGENT MESSAGE 1 (Triage & Command) -->
+                <div class="flex gap-4 max-w-4xl">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center shrink-0 shadow-lg">
+                        <i data-lucide="bot" class="text-white w-6 h-6"></i>
+                    </div>
+                    <div class="space-y-4 w-full">
+                        <!-- Thinking Process Bubble -->
+                        <div class="glass-panel rounded-xl p-3 text-sm text-slate-300 border-l-4 border-yellow-500">
+                            <div class="flex items-center gap-2 mb-1 text-yellow-500 font-semibold uppercase text-xs tracking-wider">
+                                <i data-lucide="brain-circuit" class="w-4 h-4"></i> Thinking Process
+                            </div>
+                            <p>Analyzing intent... Issue detected in <strong>Storage Layer (Ceph)</strong>. User provided timestamp <strong>10:15 AM</strong>. No logs attached. Initiating Triage Protocol.</p>
+                        </div>
+
+                        <!-- Main Response -->
+                        <div class="text-slate-200 space-y-2">
+                            <p>I understand. To diagnose the Ceph RGW failure, I need to check if this is a Pod crash or an underlying node storage issue. Please run these commands to get the necessary logs:</p>
+                        </div>
+
+                        <!-- Command Widget -->
+                        <div class="bg-slate-950 rounded-lg border border-slate-800 overflow-hidden">
+                            <div class="bg-slate-800 px-4 py-2 flex justify-between items-center text-xs text-slate-400">
+                                <span>Terminal (Node DAIMSP04)</span>
+                                <button class="hover:text-white flex items-center gap-1"><i data-lucide="copy" class="w-3 h-3"></i> Copy</button>
+                            </div>
+                            <pre class="p-4 text-green-400 font-mono text-sm overflow-x-auto"><code>kubectl logs -n rook-ceph -l app=rook-ceph-rgw --since=1h > rgw_logs.txt
+journalctl -u kubelet --since "10:00" > sys_logs.txt</code></pre>
+                        </div>
+
+                        <!-- Interactive Upload Widget (Wait State) -->
+                        <div class="border-2 border-dashed border-slate-700 bg-slate-800/30 rounded-xl p-6 text-center hover:border-indigo-500 transition cursor-pointer group">
+                            <div class="w-12 h-12 bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-3 group-hover:bg-indigo-600 transition">
+                                <i data-lucide="upload" class="text-slate-400 group-hover:text-white w-6 h-6"></i>
+                            </div>
+                            <p class="text-sm font-medium text-slate-300">Upload <span class="text-indigo-400 font-mono">rgw_logs.txt</span> & <span class="text-indigo-400 font-mono">sys_logs.txt</span></p>
+                            <p class="text-xs text-slate-500 mt-1">Drag and drop or click to browse</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- USER MESSAGE 2 (Simulation of Upload) -->
+                <div class="flex flex-col items-end gap-2">
+                    <div class="bg-slate-800 border border-slate-700 text-slate-200 px-4 py-3 rounded-2xl rounded-tr-none flex items-center gap-3">
+                        <div class="bg-indigo-500/20 p-2 rounded-lg">
+                            <i data-lucide="file-text" class="text-indigo-400 w-5 h-5"></i>
+                        </div>
+                        <div class="text-sm">
+                            <div class="font-medium">rgw_logs.txt</div>
+                            <div class="text-xs text-slate-500">2.4 MB • Uploaded</div>
+                        </div>
+                    </div>
+                    <span class="text-xs text-slate-500">10:22 AM</span>
+                </div>
+
+                <!-- AGENT MESSAGE 2 (Analysis & Verdict) -->
+                <div class="flex gap-4 max-w-4xl pb-10">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center shrink-0 shadow-lg">
+                        <i data-lucide="bot" class="text-white w-6 h-6"></i>
+                    </div>
+                    <div class="space-y-4 w-full">
+                        
+                        <!-- Analysis Step (Animated) -->
+                        <div class="glass-panel rounded-xl p-4 space-y-3">
+                            <div class="flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                                <span>Agent Activity</span>
+                                <span class="text-green-400">Completed</span>
+                            </div>
+                            <div class="space-y-2">
+                                <div class="flex items-center gap-3 text-sm">
+                                    <i data-lucide="server" class="text-purple-400 w-4 h-4"></i>
+                                    <span class="text-slate-300">Platform Agent: <span class="text-slate-500">Found OOM Kill on PID 4302 at 10:15:33</span></span>
+                                </div>
+                                <div class="flex items-center gap-3 text-sm">
+                                    <i data-lucide="activity" class="text-blue-400 w-4 h-4"></i>
+                                    <span class="text-slate-300">App Agent: <span class="text-slate-500">Found "Connection Refused" at 10:15:35</span></span>
+                                </div>
+                                <div class="flex items-center gap-3 text-sm">
+                                    <i data-lucide="git-merge" class="text-yellow-400 w-4 h-4"></i>
+                                    <span class="text-slate-300">Correlation Engine: <span class="text-white font-medium">Causality Confirmed (Gap: 2s)</span></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Final Verdict -->
+                        <div class="text-slate-200">
+                            <h3 class="text-lg font-bold text-white mb-2">Verdict: Infrastructure Resource Exhaustion</h3>
+                            <p class="mb-4">The Ceph RGW service failed because the underlying node ran out of memory (OOM), causing the kernel to kill the process.</p>
+                            
+                            <!-- RAG Result Card -->
+                            <div class="bg-slate-800/50 border border-green-900/50 rounded-lg p-4 relative overflow-hidden">
+                                <div class="absolute top-0 left-0 w-1 h-full bg-green-500"></div>
+                                <div class="flex items-start gap-3">
+                                    <div class="mt-1"><i data-lucide="book-open" class="text-green-400 w-5 h-5"></i></div>
+                                    <div>
+                                        <h4 class="font-semibold text-green-400 text-sm">Knowledge Base Recommendation</h4>
+                                        <p class="text-sm text-slate-300 mt-1">According to <em>K8s_Platform_Ops.pdf (Page 42)</em>, this usually happens when RGW caching is misconfigured on small nodes.</p>
+                                        <div class="mt-3 bg-black/30 p-3 rounded text-sm font-mono text-slate-300">
+                                            Fix: Increase Pod memory limit or clear cache:<br>
+                                            <span class="text-yellow-400">kubectl patch cephobjectstore my-store --type='json' -p='[{"op": "replace", "path": "/spec/gateway/resources/limits/memory", "value": "4Gi"}]'</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Input Area -->
+            <div class="p-6 pt-2 bg-slate-900 z-10">
+                <div class="bg-slate-800 border border-slate-700 rounded-xl flex items-end p-2 shadow-lg focus-within:border-indigo-500 transition">
+                    <button class="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-700 transition">
+                        <i data-lucide="plus" class="w-5 h-5"></i>
+                    </button>
+                    <textarea 
+                        class="bg-transparent border-0 flex-1 min-h-[50px] max-h-32 text-slate-200 p-2 focus:ring-0 resize-none placeholder-slate-500 scrollbar-hide" 
+                        placeholder="Type a message or paste log snippets..."></textarea>
+                    <button class="p-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-500 transition shadow-lg">
+                        <i data-lucide="send" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <div class="text-center mt-2">
+                    <p class="text-xs text-slate-600">LoggiTeck AI Agent v2.1 • Internal Use Only</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT SIDEBAR: Context Panel -->
+        <div class="w-80 bg-slate-950 border-l border-slate-800 hidden xl:flex flex-col p-6 space-y-8">
+            
+            <!-- Context: Active Agents -->
+            <div>
+                <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4">Active Agents</h3>
+                <div class="space-y-3">
+                    <div class="bg-slate-900 border border-slate-800 p-3 rounded-lg flex items-center gap-3">
+                        <div class="w-2 h-2 bg-purple-500 rounded-full animate-pulse"></div>
+                        <div>
+                            <div class="text-sm font-medium text-slate-200">Platform Agent</div>
+                            <div class="text-xs text-slate-500">Processing Syslogs</div>
+                        </div>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 p-3 rounded-lg flex items-center gap-3">
+                        <div class="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                        <div>
+                            <div class="text-sm font-medium text-slate-200">Application Agent</div>
+                            <div class="text-xs text-slate-500">Parsing RGW Error codes</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Context: Loaded Data -->
+            <div>
+                <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4">Current Data Context</h3>
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between text-sm text-slate-400 border-b border-slate-800 pb-2">
+                        <span>Time Window</span>
+                        <span class="text-white">10:10 - 10:20 AM</span>
+                    </div>
+                    <div class="flex items-center justify-between text-sm text-slate-400 border-b border-slate-800 pb-2">
+                        <span>Log Lines Scanned</span>
+                        <span class="text-white">14,203</span>
+                    </div>
+                    <div class="flex items-center justify-between text-sm text-slate-400 pb-2">
+                        <span>Errors Found</span>
+                        <span class="text-red-400">3 Critical</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visualizer Placeholder -->
+            <div class="flex-1 bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col items-center justify-center text-center opacity-50">
+                <i data-lucide="bar-chart-2" class="w-8 h-8 text-slate-600 mb-2"></i>
+                <span class="text-xs text-slate-500">Timeline Visualizer<br>(Waiting for PCAP)</span>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Initialize Icons -->
+    <script>
+        lucide.createIcons();
+    </script>
+</body>
+</html>
