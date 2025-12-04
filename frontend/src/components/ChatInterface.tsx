@@ -1,11 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Bot, Copy, Upload, Plus, Send } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import { ProgressStepper } from './ProgressStepper';
+import { ConfidenceMeter } from './ConfidenceMeter';
 
 interface Message {
     role: 'user' | 'assistant';
     content: string;
-    type?: 'text' | 'command' | 'analysis' | 'verdict';
+    type?: 'text' | 'command' | 'analysis' | 'verdict' | 'system_log';
     metadata?: any;
     timestamp: string;
 }
@@ -15,9 +17,11 @@ interface ChatInterfaceProps {
     onSendMessage: (text: string) => void;
     onUpload: (files: FileList) => void;
     isProcessing: boolean;
+    currentStep: 'triage' | 'analysis' | 'correlation' | 'rca' | 'complete';
+    confidence: { level: 'High' | 'Medium' | 'Low'; percentage: number };
 }
 
-const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, onSendMessage, onUpload, isProcessing }) => {
+const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, onSendMessage, onUpload, isProcessing, currentStep, confidence }) => {
     const [input, setInput] = useState('');
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -48,20 +52,26 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, onSendMessage, 
         <div className="flex-1 flex flex-col bg-slate-900 relative h-screen">
 
             {/* Chat Header */}
-            <div className="h-16 border-b border-slate-800 flex items-center justify-between px-6 bg-slate-900/50 backdrop-blur z-10">
-                <div>
-                    <h2 className="font-semibold text-lg text-white">Incident Investigation #INC-NEW</h2>
-                    <span className="flex items-center gap-1 text-xs text-green-500">
-                        <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
-                        Agent System Online
-                    </span>
+            <div className="border-b border-slate-800 bg-slate-900/50 backdrop-blur z-10 flex flex-col">
+                <div className="h-16 flex items-center justify-between px-6">
+                    <div>
+                        <h2 className="font-semibold text-lg text-white">Incident Investigation #INC-NEW</h2>
+                        <span className="flex items-center gap-1 text-xs text-green-500">
+                            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                            Agent System Online
+                        </span>
+                    </div>
+                    {currentStep === 'rca' && (
+                        <ConfidenceMeter level={confidence.level} percentage={confidence.percentage} />
+                    )}
                 </div>
+                <ProgressStepper currentStep={currentStep} />
             </div>
 
             {/* Chat Stream */}
             <div className="flex-1 overflow-y-auto p-6 space-y-8 scrollbar-hide" id="chat-container">
 
-                {messages.map((msg, idx) => (
+                {messages.filter(m => m.type !== 'system_log').map((msg, idx) => (
                     <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'} gap-2`}>
 
                         {msg.role === 'user' ? (

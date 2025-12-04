@@ -1,5 +1,13 @@
 const API_BASE_URL = 'http://localhost:8000';
 
+export interface InvestigationResponse {
+    session_id: string;
+    messages: any[];
+    triage_result?: any;
+    next_step: string;
+    requested_logs?: string[];
+}
+
 export const api = {
     uploadLog: async (file: File) => {
         const formData = new FormData();

@@ -85,8 +85,8 @@ class RAGService:
             Relevant context extracted from documents
         """
         try:
-            # Load active files
-            files = self._load_active_files()
+            # Get active files from Gemini API (no caching)
+            files = self.list_documents()
             
             if not files:
                 return "No documentation available in knowledge base."
@@ -107,24 +107,28 @@ class RAGService:
             
             # Create content list: [prompt, file1, file2, ...]
             # Note: Gemini 1.5 Flash has 1M context, so we can attach many files.
-            # However, `genai.get_file` objects need to be passed.
             
             content_parts = [prompt]
             valid_files = []
             
             for doc in files:
                 try:
-                    # We need to get the file object or create a reference
-                    # The SDK accepts the file object returned by get_file
+                    # Get the file object from Gemini API
                     g_file = genai.get_file(doc["name"])
-                    content_parts.append(g_file)
-                    valid_files.append(doc["display_name"])
+                    
+                    # Double-check it's still active
+                    if g_file.state.name == "ACTIVE":
+                        content_parts.append(g_file)
+                        valid_files.append(doc["display_name"])
+                    else:
+                        print(f"Skipping file {doc['name']} - state: {g_file.state.name}")
                 except Exception as e:
                     print(f"Error retrieving file {doc['name']}: {e}")
             
             if len(content_parts) == 1:
-                return "Error: Could not retrieve any uploaded files from Gemini."
+                return "Error: Could not retrieve any active files from Gemini. Files may have expired."
                 
+            print(f"Querying with {len(valid_files)} active files: {valid_files}")
             response = self.model.generate_content(content_parts)
             
             return response.text
@@ -133,8 +137,29 @@ class RAGService:
             return f"Error querying knowledge base: {str(e)}"
     
     def list_documents(self) -> List[dict]:
-        """List all documents in the knowledge base."""
-        return self._load_active_files()
+        """List all documents currently available in Gemini File API (no caching)."""
+        try:
+            # Query Gemini API directly for all files
+            files = genai.list_files()
+            
+            active_docs = []
+            for file in files:
+                # Only include ACTIVE files (not PROCESSING or FAILED)
+                if file.state.name == "ACTIVE":
+                    active_docs.append({
+                        "uri": file.uri,
+                        "name": file.name,
+                        "display_name": file.display_name,
+                        "mime_type": file.mime_type,
+                        "state": file.state.name,
+                        "create_time": str(file.create_time) if hasattr(file, 'create_time') else None,
+                        "expiration_time": str(file.expiration_time) if hasattr(file, 'expiration_time') else None
+                    })
+            
+            return active_docs
+        except Exception as e:
+            print(f"Error listing files from Gemini API: {e}")
+            return []
         
     def _save_doc_info(self, doc_info: dict):
         """Save document info to local JSON index."""

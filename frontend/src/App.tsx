@@ -43,17 +43,7 @@ function App() {
         const data = await response.json();
         setSessionId(data.session_id);
 
-        // Add agent responses
-        if (data.messages) {
-          const agentMsgs = data.messages.map((m: any) => ({
-            role: 'assistant',
-            content: m.content,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          }));
-          setMessages(prev => [...prev, ...agentMsgs]);
-        }
-
-        // Update context if available
+        // Check if RAG was consulted FIRST (so it appears before the response)
         if (data.triage_result) {
           // Check if RAG was used
           if (data.triage_result.rag_context) {
@@ -63,6 +53,16 @@ function App() {
               timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             }]);
           }
+        }
+
+        // Add agent responses AFTER showing RAG consultation
+        if (data.messages) {
+          const agentMsgs = data.messages.map((m: any) => ({
+            role: 'assistant',
+            content: m.content,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          }));
+          setMessages(prev => [...prev, ...agentMsgs]);
         }
 
       } else {
@@ -203,6 +203,29 @@ function App() {
     }
   };
 
+  // Workflow State
+  const [currentStep, setCurrentStep] = useState<'triage' | 'analysis' | 'correlation' | 'rca' | 'complete'>('triage');
+  const [confidence, setConfidence] = useState<{ level: 'High' | 'Medium' | 'Low'; percentage: number }>({ level: 'Low', percentage: 0 });
+
+  // Update step based on messages and agents
+  useEffect(() => {
+    if (activeAgents.includes('Correlation')) {
+      setCurrentStep('correlation');
+    } else if (activeAgents.includes('Platform') || activeAgents.includes('App')) {
+      setCurrentStep('analysis');
+    } else if (messages.length > 0) {
+      // Check for RCA
+      const lastMsg = messages[messages.length - 1];
+      if (lastMsg.role === 'assistant' && lastMsg.content.includes('Root Cause Analysis')) {
+        setCurrentStep('rca');
+        setConfidence({ level: 'High', percentage: 95 }); // Mock for now
+      } else if (lastMsg.role === 'assistant' && lastMsg.content.includes('Insufficient Evidence')) {
+        setCurrentStep('analysis'); // Go back to analysis
+        setConfidence({ level: 'Low', percentage: 20 });
+      }
+    }
+  }, [activeAgents, messages]);
+
   return (
     <div className="flex h-screen bg-slate-900 text-slate-100 font-sans antialiased overflow-hidden">
       <Sidebar onAddDoc={handleAddDoc} uploadedDocs={uploadedDocs} />
@@ -211,6 +234,8 @@ function App() {
         onSendMessage={handleSendMessage}
         onUpload={handleUpload}
         isProcessing={isProcessing}
+        currentStep={currentStep}
+        confidence={confidence}
       />
       <ContextPanel
         activeAgents={activeAgents}

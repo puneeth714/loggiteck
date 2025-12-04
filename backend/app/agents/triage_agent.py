@@ -14,7 +14,15 @@ class TriageAgent:
         Analyzes the incident description and uploaded files to determine if we have enough info.
         """
         
-        # If no files are uploaded, we definitely need to ask for them.
+        # Step 1: Check for vague description
+        # Heuristic: < 5 words or generic keywords without specifics
+        words = incident_description.split()
+        is_vague = len(words) < 5 and not any(k in incident_description.lower() for k in ["error", "fail", "crash", "timeout", "latency", "500", "503", "404"])
+        
+        if is_vague:
+            return self._generate_clarification_response(incident_description)
+
+        # Step 2: If no files are uploaded, we definitely need to ask for them.
         if not uploaded_files:
             return self._generate_missing_logs_response(incident_description)
             
@@ -25,6 +33,32 @@ class TriageAgent:
             "missing_info": None,
             "commands": []
         }
+
+    def _generate_clarification_response(self, description: str) -> Dict[str, Any]:
+        """
+        Generates clarifying questions for vague descriptions.
+        """
+        prompt = f"""
+        You are a Senior SRE. The user provided a very vague incident description: "{description}".
+        
+        Your goal is to ask 2-3 clarifying questions to narrow down the issue before we start digging.
+        
+        Examples:
+        - "Is the issue intermittent or constant?"
+        - "Are you seeing any specific error codes (500, 503)?"
+        - "Which service or page is affected?"
+        
+        Provide a helpful, polite response asking for these details.
+        """
+        
+        response = self.llm.invoke([HumanMessage(content=prompt)])
+        
+        return {
+            "status": "needs_clarification",
+            "response_text": response.content,
+            "rag_context": ""
+        }
+
 
     def _generate_missing_logs_response(self, description: str) -> Dict[str, Any]:
         """

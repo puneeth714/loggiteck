@@ -57,7 +57,7 @@ class GraphNodes:
         
         return {
             "platform_findings": findings,
-            "messages": [{"role": "assistant", "content": f"Platform Agent found {len(findings)} issues."}]
+            "messages": [{"role": "assistant", "content": f"Platform Agent found {len(findings)} issues.", "type": "system_log"}]
         }
 
     def app_analysis_node(self, state: AgentState):
@@ -69,7 +69,7 @@ class GraphNodes:
         
         return {
             "app_findings": findings,
-            "messages": [{"role": "assistant", "content": f"App Agent found {len(findings)} issues."}]
+            "messages": [{"role": "assistant", "content": f"App Agent found {len(findings)} issues.", "type": "system_log"}]
         }
 
     def correlation_node(self, state: AgentState):
@@ -83,7 +83,7 @@ class GraphNodes:
         
         return {
             "correlation_result": result,
-            "messages": [{"role": "assistant", "content": f"Correlation complete. Verdict: {result['verdict']}"}]
+            "messages": [{"role": "assistant", "content": f"Correlation complete. Verdict: {result['verdict']}", "type": "system_log"}]
         }
 
     def rca_node(self, state: AgentState) -> AgentState:
@@ -94,11 +94,11 @@ class GraphNodes:
         # Check if we have actual analyzed logs
         platform_findings = state.get("platform_findings", [])
         app_findings = state.get("app_findings", [])
-        correlation_result = state.get("correlation_result", {})
+        uploaded_logs = state.get("uploaded_logs", [])
         
-        # STRICT CHECK: If no logs were actually analyzed, refuse to provide RCA
-        if not platform_findings and not app_findings:
-            conservative_message = {
+        # Scenario 1: No logs uploaded at all (Should be caught by Triage, but safety net)
+        if not uploaded_logs:
+             conservative_message = {
                 "role": "assistant",
                 "content": """⚠️ **Insufficient Evidence for Root Cause Analysis**
 
@@ -108,17 +108,84 @@ I cannot provide a definitive root cause analysis without examining actual log f
 - Platform/System logs (syslog, journalctl, dmesg)
 - Application logs (debug.log, service logs)
 
-**Why this is important:**
-Root cause analysis requires concrete evidence from logs, not speculation. Without analyzing actual log data, any conclusion would be unreliable and could lead you in the wrong direction.
-
 Please upload the requested log files so I can perform a thorough analysis."""
             }
-            state["messages"].append(conservative_message)
-            state["rca_report"] = "RCA deferred - awaiting log files for analysis"
+             state["messages"].append(conservative_message)
+             state["rca_report"] = "RCA deferred - awaiting log files"
+             state["next_step"] = "end"
+             return state
+
+        # Scenario 2: Partial Findings (One side has errors, other is clean)
+        # This suggests we are missing the "link" or need more context.
+        has_platform = len(platform_findings) > 0
+        has_app = len(app_findings) > 0
+        
+        if (has_app and not has_platform) or (has_platform and not has_app):
+            # Determine what's missing
+            missing_side = "System/Platform logs" if has_app else "Application logs"
+            found_side = "Application logs" if has_app else "System logs"
+            
+            prompt = f"""
+            You are a Senior SRE. 
+            We found errors in the {found_side}, but the {missing_side} appear clean (or are missing).
+            
+            Findings ({found_side}):
+            {str(app_findings[:2] if has_app else platform_findings[:2])}
+            
+            We cannot conclude the Root Cause yet because we lack correlation.
+            
+            Write a response to the user:
+            1. Summarize what we found in the {found_side}.
+            2. Explain that the {missing_side} are clean/missing, which is suspicious.
+            3. Request specific additional logs (e.g., Load Balancer, Database, or the missing side) to bridge the gap.
+            """
+            
+            response = self.llm.invoke([HumanMessage(content=prompt)])
+            
+            state["messages"].append({
+                "role": "assistant",
+                "content": response.content
+            })
+            state["rca_report"] = "Inconclusive - Partial Evidence"
             state["next_step"] = "end"
             return state
+
+        # Scenario 3: Logs uploaded but NO findings (Clean Logs)
+
+
+        # Scenario 2: Logs uploaded but NO findings (Clean Logs)
+        if not platform_findings and not app_findings:
+            # Query RAG for what else to look for
+            incident = state.get("incident_description", "")
+            rag_context = self.rag.query(f"troubleshooting {incident} no errors in logs")
+            
+            prompt = f"""
+            You are a Senior SRE. The user reported an incident: "{incident}".
+            They uploaded {len(uploaded_logs)} log files, but our automated analysis found **0 critical errors**.
+            
+            Based on the incident description and the following documentation context, what should we check next?
+            
+            Context:
+            {rag_context}
+            
+            Provide a helpful response that:
+            1. Acknowledges the logs appear healthy.
+            2. Suggests 2-3 specific alternative log files or metrics to check.
+            3. Asks a clarifying question about the symptoms.
+            """
+            
+            response = self.llm.invoke([HumanMessage(content=prompt)])
+            
+            state["messages"].append({
+                "role": "assistant",
+                "content": response.content
+            })
+            state["rca_report"] = "Inconclusive - Healthy Logs"
+            state["next_step"] = "end" # Effectively waiting for user follow-up
+            return state
         
-        # If we have findings, proceed with RCA
+        # Scenario 3: Findings exist - Proceed to RCA
+
         incident = state.get("incident_description", "Unknown incident")
         verdict = correlation_result.get("verdict", "Analysis incomplete")
         explanation = correlation_result.get("explanation", "")
@@ -141,13 +208,26 @@ Please upload the requested log files so I can perform a thorough analysis."""
         **Documentation Context:**
         {rag_context}
         
-        Provide a comprehensive RCA report in markdown format with:
-        1. **Root Cause Summary** (2-3 sentences)
-        2. **Evidence** (specific log entries that led to this conclusion)
-        3. **Recommended Actions** (step-by-step fix)
-        4. **Confidence Level** (High/Medium/Low based on evidence quality)
+        Provide a comprehensive RCA report in markdown format.
         
-        Be precise and cite specific evidence. If confidence is not high, explicitly state assumptions.
+        **STRICT OUTPUT FORMAT:**
+        
+        # 🚨 Root Cause Analysis: [Short Title]
+        
+        **Verdict:** {verdict}
+        
+        **Summary:**
+        [2-3 sentences explaining the root cause]
+        
+        **Evidence:**
+        - `[Log File]:[Line Number]`: `[Log Content]`
+        - `[Log File]:[Line Number]`: `[Log Content]`
+        
+        **Recommended Fix:**
+        1. [Actionable Step 1]
+        2. [Actionable Step 2]
+        
+        **Confidence:** [High/Medium/Low]
         """
         
         response = self.llm.invoke([HumanMessage(content=prompt)])

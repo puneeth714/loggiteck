@@ -35,7 +35,7 @@ export function InvestigationPanel() {
             const response = await api.startInvestigation(description, selectedFiles);
             setSessionId(response.session_id);
             setMessages(prev => [...prev, ...response.messages]);
-            setRequestedLogs(response.requested_logs);
+            setRequestedLogs(response.requested_logs || []);
         } catch (err) {
             console.error(err);
             setMessages(prev => [...prev, { role: 'assistant', content: '❌ Error starting investigation.' }]);
