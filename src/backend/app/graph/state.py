@@ -9,6 +9,7 @@ class AgentState(TypedDict):
     
     # New fields for agentic workflow
     triage_result: Dict[str, Any]
+    log_text_content: str # Captured from chat messages
     platform_findings: List[Dict[str, Any]]
     app_findings: List[Dict[str, Any]]
     correlation_result: Dict[str, Any]

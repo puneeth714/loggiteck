@@ -9,7 +9,7 @@ class TriageAgent:
         self.llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash-lite", temperature=0)
         self.rag = RAGRetrieval()
         
-    def analyze_request(self, incident_description: str, uploaded_files: List[str]) -> Dict[str, Any]:
+    def analyze_request(self, incident_description: str, uploaded_files: List[str], conversation_history: List[str] = []) -> Dict[str, Any]:
         """
         Analyzes the incident description and uploaded files to determine if we have enough info.
         """
@@ -22,17 +22,40 @@ class TriageAgent:
         if is_vague:
             return self._generate_clarification_response(incident_description)
 
-        # Step 2: If no files are uploaded, we definitely need to ask for them.
-        if not uploaded_files:
+        # Step 2: Check for uploaded files OR pasted logs
+        has_pasted_logs = False
+        if conversation_history:
+             # Check the last user message for log-like content
+             last_msg = conversation_history[-1]
+             if self._is_log_content(last_msg):
+                 has_pasted_logs = True
+
+        if not uploaded_files and not has_pasted_logs:
             return self._generate_missing_logs_response(incident_description)
             
-        # TODO: Add more sophisticated logic here to check if the *right* files are uploaded.
-        # For now, if files exist, we assume they are sufficient to proceed to analysis.
+        # If we have logs (uploaded or pasted), we are ready.
         return {
             "status": "ready_for_analysis",
             "missing_info": None,
             "commands": []
         }
+
+    def _is_log_content(self, text: str) -> bool:
+        """
+        Simple heuristic to check if text looks like a log dump.
+        """
+        # Indicators: multiple lines, timestamps, keywords
+        lines = text.split('\n')
+        if len(lines) < 3: return False
+        
+        keywords = ["Error", "Exception", "INFO", "WARN", "DEBUG", "FATAL", "Traceback", "at java.", "at org.", "referer", "user-agent"]
+        keyword_count = sum(1 for k in keywords if k.lower() in text.lower())
+        
+        # If it has > 10 lines or > 2 keywords, assume it's a log
+        if len(lines) > 10: return True
+        if keyword_count >= 2: return True
+        
+        return False
 
     def _generate_clarification_response(self, description: str) -> Dict[str, Any]:
         """

@@ -18,7 +18,7 @@ class RAGService:
         else:
             genai.configure(api_key=os.environ["GOOGLE_API_KEY"])
             
-        self.model = genai.GenerativeModel('gemini-1.5-flash')
+        self.model = genai.GenerativeModel('gemini-2.5-flash-lite')
         
     def add_document(self, file_path: str, metadata: Optional[dict] = None) -> dict:
         """

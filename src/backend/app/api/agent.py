@@ -139,47 +139,48 @@ async def chat_with_agent(session_id: str, request: ChatRequest):
     
     current_state = graph_states[session_id]
     
-    # Add user message to state
-    from langchain_core.messages import HumanMessage
-    user_message = HumanMessage(content=request.message)
+    # 1. Add user message to state (as dict to be consistent with nodes.py)
+    user_msg_dict = {"role": "user", "content": request.message}
     
-    # Simple Chat Response (using Triage Agent's LLM for now for consistency)
-    # In a real system, this would be a dedicated "ChatNode" in the graph
-    from app.agents.triage_agent import TriageAgent
-    triage_agent = TriageAgent()
+    # We need to manually append it to the current list effectively
+    # because 'messages' in AgentState is annotated with operator.add
+    # which works during graph execution, but here we are preparing the input.
+    if "messages" not in current_state:
+        current_state["messages"] = []
     
-    # Build conversation history from existing messages
-    conversation_history = []
-    if "messages" in current_state and current_state["messages"]:
-        conversation_history = current_state["messages"]
+    # Check if we should append. If we pass the whole state to invoke, 
+    # and the first node is triage, triage will see this message.
+    current_state["messages"].append(user_msg_dict)
     
-    # Add the new user message
-    conversation_history.append(user_message)
+    # 2. Run the workflow again
+    # The workflow handles routing. If triage sees the logs in this new message,
+    # it will route to 'analyze' -> platform/app agents.
+    workflow = create_workflow()
     
-    # Generate response
-    response = triage_agent.llm.invoke(conversation_history)
+    # Note: invoke will run until END or recursion limit.
+    result = workflow.invoke(current_state)
     
-    # Add AI response
-    conversation_history.append(response)
+    # 3. Update state
+    graph_states[session_id] = result
     
-    # Update state with message objects
-    current_state["messages"] = conversation_history
-    graph_states[session_id] = current_state
-    
-    # Convert LangChain messages to dicts for response
-    messages_as_dicts = []
-    for msg in conversation_history:
-        if hasattr(msg, 'type'):
-            messages_as_dicts.append({
-                "type": msg.type,
-                "content": msg.content
+    # 4. Prepare response
+    # Ensure all messages are dicts for the frontend
+    final_messages = []
+    for msg in result.get("messages", []):
+        if isinstance(msg, dict):
+            final_messages.append(msg)
+        elif hasattr(msg, 'content'):
+            final_messages.append({
+                "role": "assistant" if msg.type == "ai" else "user",
+                "content": msg.content,
+                "type": getattr(msg, 'type', "text")
             })
         else:
-            messages_as_dicts.append({"content": str(msg)})
-    
+            final_messages.append({"role": "unknown", "content": str(msg)})
+            
     return InvestigationResponse(
         session_id=session_id,
-        messages=messages_as_dicts,
-        triage_result=current_state.get("triage_result"),
-        next_step="chat"
+        messages=final_messages,
+        triage_result=result.get("triage_result"),
+        next_step=result.get("next_step", "chat")
     )

@@ -17,19 +17,31 @@ class GraphNodes:
         self.rag = RAGRetrieval()
         
         # Initialize Agents
+        # Initialize Agents
         self.triage_agent = TriageAgent()
-        self.platform_agent = PlatformAgent()
-        self.app_agent = AppAgent()
+        self.platform_agent = PlatformAgent(llm=self.llm)
+        self.app_agent = AppAgent(llm=self.llm)
         self.correlation_agent = CorrelationAgent()
 
     def triage_node(self, state: AgentState):
         """
         Triage Agent: Checks if we have enough info or need to ask for logs.
         """
+        
         description = state.get("incident_description", "")
         uploaded_logs = state.get("uploaded_logs", [])
+        messages = state.get("messages", [])
         
-        result = self.triage_agent.analyze_request(description, uploaded_logs)
+        # Extract user messages content for analysis (to find pasted logs)
+        # Handle both dict messages and LangChain Message objects
+        conversation_history = []
+        for msg in messages:
+            if isinstance(msg, dict) and msg.get("role") == "user":
+                conversation_history.append(msg.get("content", ""))
+            elif hasattr(msg, "type") and msg.type == "human":
+                 conversation_history.append(msg.content)
+
+        result = self.triage_agent.analyze_request(description, uploaded_logs, conversation_history)
         
         messages = []
         next_step = "analyze"
@@ -42,10 +54,21 @@ class GraphNodes:
         else:
             messages.append({"role": "assistant", "content": "Logs received. Starting analysis..."})
             
+        # Store detected logs in state for other agents
+        log_text_content = ""
+        if conversation_history:
+            # Simple aggregation of potential log parts from the last message
+            # In a real app, we might want to capture ALL log text from the session
+            # For now, let's grab the last message if it looks like a log
+            last_msg = conversation_history[-1]
+            if self.triage_agent._is_log_content(last_msg):
+                log_text_content = last_msg
+
         return {
             "triage_result": result,
             "messages": messages,
-            "next_step": next_step
+            "next_step": next_step,
+            "log_text_content": log_text_content
         }
 
     def platform_analysis_node(self, state: AgentState):
@@ -53,7 +76,10 @@ class GraphNodes:
         Platform Agent: Scans system logs.
         """
         uploaded_logs = state.get("uploaded_logs", [])
-        findings = self.platform_agent.analyze_logs(uploaded_logs)
+        log_text = state.get("log_text_content", "")
+        incident = state.get("incident_description", "")
+        
+        findings = self.platform_agent.analyze_logs(uploaded_logs, log_text, incident)
         
         return {
             "platform_findings": findings,
@@ -65,7 +91,10 @@ class GraphNodes:
         App Agent: Scans application logs.
         """
         uploaded_logs = state.get("uploaded_logs", [])
-        findings = self.app_agent.analyze_logs(uploaded_logs)
+        log_text = state.get("log_text_content", "")
+        incident = state.get("incident_description", "")
+        
+        findings = self.app_agent.analyze_logs(uploaded_logs, log_text, incident)
         
         return {
             "app_findings": findings,
@@ -95,9 +124,10 @@ class GraphNodes:
         platform_findings = state.get("platform_findings", [])
         app_findings = state.get("app_findings", [])
         uploaded_logs = state.get("uploaded_logs", [])
+        log_text = state.get("log_text_content", "")
         
-        # Scenario 1: No logs uploaded at all (Should be caught by Triage, but safety net)
-        if not uploaded_logs:
+        # Scenario 1: No logs uploaded AND no text logs (Should be caught by Triage, but safety net)
+        if not uploaded_logs and not log_text:
              conservative_message = {
                 "role": "assistant",
                 "content": """⚠️ **Insufficient Evidence for Root Cause Analysis**
@@ -187,20 +217,30 @@ Please upload the requested log files so I can perform a thorough analysis."""
         # Scenario 3: Findings exist - Proceed to RCA
 
         incident = state.get("incident_description", "Unknown incident")
+        correlation_result = state.get("correlation_result", {})
         verdict = correlation_result.get("verdict", "Analysis incomplete")
         explanation = correlation_result.get("explanation", "")
         
         # Query RAG for relevant solutions
         rag_context = self.rag.query(f"{incident} {verdict}")
         
+        # Helper to format findings for the prompt
+        def format_findings(findings_list, limit=5):
+            if not findings_list: return "No findings."
+            return "\n".join([f"- {f.get('type', 'Error')}: {f.get('content', '')[:200]}" for f in findings_list[:limit]])
+
         prompt = f"""
         You are a Senior SRE providing a Root Cause Analysis report.
         
         **Incident:** {incident}
         
         **Evidence Analyzed:**
-        - Platform Findings: {len(platform_findings)} entries
-        - Application Findings: {len(app_findings)} entries
+        
+        Platform Findings:
+        {format_findings(platform_findings)}
+        
+        Application Findings:
+        {format_findings(app_findings)}
         
         **Correlation Verdict:** {verdict}
         **Explanation:** {explanation}
@@ -208,24 +248,30 @@ Please upload the requested log files so I can perform a thorough analysis."""
         **Documentation Context:**
         {rag_context}
         
-        Provide a comprehensive RCA report in markdown format.
+        Provide a comprehensive RCA report in generic markdown format.
         
         **STRICT OUTPUT FORMAT:**
         
-        # 🚨 Root Cause Analysis: [Short Title]
+        # 🚨 Root Cause Analysis
         
-        **Verdict:** {verdict}
+        > **Verdict:** {verdict}
         
-        **Summary:**
+        ## 📋 Executive Summary
         [2-3 sentences explaining the root cause]
         
-        **Evidence:**
-        - `[Log File]:[Line Number]`: `[Log Content]`
-        - `[Log File]:[Line Number]`: `[Log Content]`
+        ## 🔎 Evidence Analysis
+        | Type | Log Content |
+        |------|-------------|
+        | [System/App] | `[Log Snippet]` |
         
-        **Recommended Fix:**
+        ## 🛠️ Recommended Action Plan
+        
+        ### Immediate Fix
         1. [Actionable Step 1]
         2. [Actionable Step 2]
+        
+        ### Prevention
+        - [Long-term fix]
         
         **Confidence:** [High/Medium/Low]
         """
