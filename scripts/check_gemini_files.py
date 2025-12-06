@@ -4,9 +4,11 @@
 import google.generativeai as genai
 from dotenv import load_dotenv
 import os
+from pathlib import Path
 
-# Load environment variables from .env file
-load_dotenv()
+# Load environment variables from src/backend/.env file
+backend_dir = Path(__file__).parent.parent / "src" / "backend"
+load_dotenv(backend_dir / ".env")
 
 # Configure Gemini
 api_key = os.getenv('GOOGLE_API_KEY')

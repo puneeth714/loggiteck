@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import List, Optional
 
 class RAGService:
-    def __init__(self, persist_directory: str = "./knowledge_base"):
+    def __init__(self, persist_directory: str = "../../data/knowledge_base"):
         """Initialize RAG service using Gemini File API."""
         self.persist_directory = persist_directory
         os.makedirs(persist_directory, exist_ok=True)

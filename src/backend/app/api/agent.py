@@ -12,7 +12,7 @@ router = APIRouter()
 # In-memory storage for graph state
 graph_states: Dict[str, AgentState] = {}
 
-UPLOAD_DIR = Path("uploads/investigation")
+UPLOAD_DIR = Path("../../data/uploads/investigation")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 class StartInvestigationRequest(BaseModel):

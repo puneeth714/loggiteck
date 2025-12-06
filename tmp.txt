@@ -1,0 +1,120 @@
+DRIVING THE EVOLUTION TO AUTONOMOUS NETWORKS.
+TELCO-FIRST. CLOUD-NATIVE. AI-BY-DESIGN.
+Track Name
+AIRISE’25
+Copyright Mavenir 2025. All Rights Reserved.
+
+Problem Statement
+2
+• What problem are you solving?
+  - The complexity and time-consuming nature of Root Cause Analysis (RCA) in distributed, cloud-native telco networks.
+  - Manual correlation of logs across infrastructure (Kubernetes) and application layers is error-prone and slow.
+• Who faces this problem?
+  - Platform Operations Teams, Site Reliability Engineers (SREs), and L2/L3 Support Engineers.
+• Why is this problem important?
+  - High Mean Time To Resolution (MTTR) leads to SLA breaches and customer dissatisfaction.
+  - "Alert fatigue" and knowledge gaps between teams delay incident resolution.
+
+Enhance your Day 1 project Summary
+Copyright Mavenir 2025. All Rights Reserved. 3
+
+Proposed Solution
+• High-level description of the solution
+  - LoggiTeck: An autonomous, multi-agent AI system designed to automate the Root Cause Analysis (RCA) process for cloud-native environments.
+• Core features / functionalities
+  - **Multi-Agent Workflow:** Specialized agents (Triage, Platform, App, Correlation) work in concert to analyze incidents.
+  - **Context-Aware RAG:** Leverages Gemini File API to ground answers in specific cluster context and documentation.
+  - **Automated Log Analysis:** Ingests and correlates logs from multiple sources to pinpoint failures.
+  - **Interactive Investigation:** Chat-based interface for SREs to query the system and refine the analysis.
+• What makes it unique?
+  - **Agentic Architecture:** Uses LangGraph for stateful, multi-step reasoning rather than simple RAG.
+  - **Holistic View:** Correlates infrastructure signals (K8s events) with application logs for a complete picture.
+
+Copyright Mavenir 2025. All Rights Reserved. 4
+
+How it works (Architecture / Flow / Design)
+Choose whichever fits your solution best:
+• User Flow
+  1. **Incident Trigger:** User reports an issue or provides a symptom via the UI.
+  2. **Triage:** The Triage Agent analyzes the request and determines necessary data (logs, context).
+  3. **Data Collection:** System requests and ingests relevant log files and cluster state.
+  4. **Parallel Analysis:** 
+     - **Platform Agent** checks Kubernetes events, pod status, and resource quotas.
+     - **Application Agent** scans service logs for errors and stack traces.
+  5. **Correlation:** The Correlation Agent synthesizes findings from both layers to identify the root cause.
+  6. **Report:** A comprehensive RCA report is generated with remediation steps.
+
+Copyright Mavenir 2025. All Rights Reserved.
+
+Innovation & Impact
+5
+Innovation
+• What is new or different?
+  - Application of **Agentic AI** (LangGraph) to IT Operations, moving beyond simple chatbots to autonomous problem solvers.
+  - Utilization of **Gemini's Long Context Window** to process massive log files directly without heavy preprocessing.
+Impact
+• Who benefits?
+  - Network Operators and Engineering teams.
+• What quantitative /qualitative improvements can it bring?
+  - **Quantitative:** Expected 50-70% reduction in MTTR for known incident types.
+  - **Qualitative:** Democratization of expert knowledge; junior engineers can solve complex L3 issues.
+
+Copyright Mavenir 2025. All Rights Reserved. 6
+
+Feasibility & Execution
+• Tech stack:
+  - **Backend:** Python, FastAPI, LangGraph, LangChain.
+  - **AI/LLM:** Google Gemini 2.5 Flash lite, Gemini File API (RAG).
+  - **Frontend:** React, TypeScript, Vite, TailwindCSS.
+  - **Data:** ChromaDB (Vector Store), Local File System.
+• What you completed during the hackathon
+  - Full end-to-end agentic workflow (Triage -> Analysis -> Report).
+  - Integration with Gemini models and RAG pipeline.
+  - Functional React frontend with chat and investigation dashboard.
+  - Cluster context gathering scripts.
+• What is still pending
+  - Automated remediation execution (self-healing).
+  - Integration with live observability platforms (Prometheus/Grafana).
+• Risks + Mitigation (if applicable)
+  - **Risk:** LLM Hallucination. **Mitigation:** Strict RAG grounding and citation of log lines.
+  - **Risk:** Data Privacy. **Mitigation:** Local processing options and enterprise-grade API security.
+
+Repo Link – https://github.com/mavenir-airise/loggiteck (Placeholder)
+Demo Video Link – (Insert Link Here)
+
+Copyright Mavenir 2025. All Rights Reserved.
+
+Next Steps
+7
+• Feasible Roadmap enhancements
+  - Implement "Human-in-the-loop" for approving remediation actions.
+  - Add support for multi-modal inputs (screenshots of dashboards).
+  - This could be run as a docker container / Pod in cluster for self healing.
+• Scaling opportunities
+  - SaaS deployment model for multi-tenant support.
+  - Fine-tuning smaller models for edge deployment.
+• Support/resources needed
+  - Access to anonymized production datasets for model benchmarking.
+
+Copyright Mavenir 2025. All Rights Reserved. 8
+
+Team Introduction &
+Demo
+Team Members (Names + Roles)
+1. Puneeth – Lead Developer / Architect
+2. (Add Team Member) – (Role)
+3. (Add Team Member) – (Role)
+
+Demo Preview
+A simple checklist to prep the judges before the live demo:
+• What will you demonstrate?
+  - An end-to-end investigation of a "CrashLoopBackOff" incident.
+• Key features to watch for
+  - The system automatically asking for specific logs.
+  - The correlation between the K8s event and the application error.
+• Expected outcome
+  - A correct root cause identification and a generated fix command.
+
+Curiosity is your
+superpower
+Step up. Explore. Build. Every idea counts.

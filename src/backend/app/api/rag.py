@@ -7,7 +7,7 @@ from pathlib import Path
 
 router = APIRouter()
 
-UPLOAD_DIR = Path("uploads/docs")
+UPLOAD_DIR = Path("../../data/uploads/docs")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 class QueryRequest(BaseModel):

@@ -11,7 +11,7 @@
 
 1. Navigate to the backend directory:
 ```bash
-cd backend
+cd src/backend
 ```
 
 2. Create a virtual environment:
@@ -46,7 +46,7 @@ The API will be available at `http://localhost:8000`
 
 1. Navigate to the frontend directory:
 ```bash
-cd frontend
+cd src/frontend
 ```
 
 2. Install dependencies (if not already done):
@@ -61,46 +61,95 @@ npm run dev
 
 The frontend will be available at `http://localhost:5173`
 
+## Cluster Context Gathering
+
+To provide better incident investigation, you can gather comprehensive cluster context:
+
+```bash
+# Gather complete cluster context
+python3 scripts/gather_cluster_context.py -o data/knowledge_base/cluster_context.json
+
+# Gather namespace-specific context
+python3 scripts/gather_cluster_context.py -n <namespace> -o context.json
+
+# Generate human-readable report
+python3 scripts/gather_cluster_context.py -o cluster_report.txt -f text
+```
+
+**What it collects:**
+- Node status and resources
+- Pod statuses and restart counts
+- Services and endpoints
+- Deployments and StatefulSets
+- Recent cluster events
+- Resource quotas and network policies
+
+Upload the generated JSON file to the "Global Docs" section to enhance the AI's understanding of your cluster.
+
+See [docs/cluster_context_script.md](docs/cluster_context_script.md) for detailed documentation.
+
 ## Usage
 
-### Log Analysis
-1. Go to the "Log Analysis" tab
-2. Upload a platform log file (system logs)
-3. Upload an application log file (IMS/EPC logs)
-4. Click "Start Analysis"
-5. View the analysis results and RCA report
+### Agentic Investigation Workflow
+1. Start a new investigation with an incident description
+2. Optionally upload log files during initialization
+3. The triage agent will analyze your description and request logs if needed
+4. Upload requested logs
+5. Trigger analysis to run platform, app, correlation, and RCA agents
+6. View the comprehensive RCA report
 
-### Knowledge Base Chat
-1. Go to the "Knowledge Base" tab
-2. Upload documentation (PDF or TXT files)
-3. Ask questions about the uploaded documentation
-4. The AI will retrieve relevant information from the knowledge base
+### Global Knowledge Base
+1. Navigate to the "Global Docs" section
+2. Upload documentation (PDF, TXT files) for troubleshooting guides
+3. The RAG system will use this knowledge base during investigations
+4. Query the knowledge base directly via the chat interface
 
 ## API Endpoints
 
 - `GET /` - Welcome message
 - `GET /health` - Health check
-- `POST /api/upload` - Upload log files
-- `POST /api/analyze` - Analyze logs and generate RCA
-- `POST /api/ingest` - Ingest documents into knowledge base
-- `POST /api/query` - Query the knowledge base
+- `POST /api/start` - Start investigation with incident description and optional logs
+- `POST /api/{session_id}/upload` - Upload additional logs for an investigation
+- `POST /api/{session_id}/analyze` - Trigger the analysis workflow
+- `POST /api/{session_id}/chat` - Chat with the agent
+- `POST /api/rag/ingest` - Upload documentation to knowledge base
+- `POST /api/rag/query` - Query the knowledge base
 
 ## Project Structure
 
 ```
 loggiteck/
-├── backend/
-│   ├── app/
-│   │   ├── agents/          # AI agents
-│   │   ├── api/             # API endpoints
-│   │   └── rag/             # RAG system
-│   ├── main.py              # FastAPI entry point
-│   └── requirements.txt
-├── frontend/
-│   ├── src/
-│   │   ├── components/      # React components
-│   │   ├── services/        # API client
-│   │   └── App.tsx
-│   └── package.json
-└── product_doc.md
+├── src/                      # Source code
+│   ├── backend/              # FastAPI backend
+│   │   ├── app/
+│   │   │   ├── agents/       # AI agents (triage, platform, app, correlation)
+│   │   │   ├── api/          # API endpoints
+│   │   │   ├── graph/        # LangGraph workflow
+│   │   │   ├── rag/          # RAG ingestion & retrieval
+│   │   │   └── services/     # RAG service using Gemini File API
+│   │   ├── main.py           # FastAPI entry point
+│   │   └── requirements.txt
+│   └── frontend/             # React + TypeScript frontend
+│       ├── src/
+│       │   ├── components/   # UI components
+│       │   ├── services/     # API client
+│       │   └── App.tsx
+│       └── package.json
+├── docs/                     # Documentation
+│   ├── design_details.md
+│   ├── product_doc.md
+│   └── frontend_README.md
+├── data/                     # Data files (gitignored)
+│   ├── knowledge_base/       # RAG documentation uploads
+│   ├── uploads/              # Incident logs
+│   ├── chroma_db/            # Vector store
+│   ├── test_logs/            # Sample test logs
+│   └── test_docs/            # Sample documentation
+├── scripts/                  # Utility scripts
+│   ├── check_gemini_files.py # Check Gemini File API status
+│   └── test_workflow.py      # Test LangGraph workflow
+├── models/                   # ML models (reserved for future)
+├── tests/                    # Test files (reserved for future)
+├── infra/                    # Infrastructure config (optional)
+└── README.md
 ```

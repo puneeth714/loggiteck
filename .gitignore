@@ -1,5 +1,8 @@
-backend/venv/**
+src/backend/venv/**
 __pycache__/
-knowledge_base
-backend/uploads/**
+data/knowledge_base/**
+data/uploads/**
+data/chroma_db/**
 .env
+node_modules/
+*.pyc

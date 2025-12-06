@@ -8,8 +8,8 @@ from app.services.rag_service import RAGService
 router = APIRouter()
 
 # Directories
-LOGS_DIR = Path("uploads/logs")
-DOCS_DIR = Path("uploads/docs")
+LOGS_DIR = Path("../../data/uploads/logs")
+DOCS_DIR = Path("../../data/uploads/docs")
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 DOCS_DIR.mkdir(parents=True, exist_ok=True)
 

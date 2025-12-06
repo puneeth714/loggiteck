@@ -2,8 +2,9 @@ import sys
 import os
 from pathlib import Path
 
-# Add backend directory to sys.path
-sys.path.append(str(Path(__file__).parent))
+# Add src/backend directory to sys.path
+backend_path = Path(__file__).parent.parent / "src" / "backend"
+sys.path.insert(0, str(backend_path))
 
 from app.graph.workflow import create_workflow
 from app.graph.state import AgentState
